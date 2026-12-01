@@ -95,6 +95,18 @@ public class AgriStockSystem {
         logTransaction("USER_ADD", user, "Created user with role " + role.label);
     }
 
+    public void registerUser(String username, String fullName, String password, Role role) {
+        String user = username == null ? "" : username.trim();
+        String name = fullName == null ? "" : fullName.trim();
+        if (user.isEmpty() || name.isEmpty() || password == null || password.isEmpty() || role == null)
+            throw new AgriException("Username, full name, password and role are required.");
+        if (role == Role.OWNER || role == Role.MANAGER)
+            throw new AgriException("Farm Owner and Farm Manager accounts can only be created by the farm owner.");
+        if (!users.insert(user, new User(user, hash(password), name, role)))
+            throw new AgriException("Username '" + user + "' already exists.");
+        logTransaction("USER_SIGNUP", user, "Self-registered with role " + role.label);
+    }
+
     public void editUser(String username, String fullName, String newPassword) {
         require(Feature.USERS);
         User u = mustFindUser(username);
