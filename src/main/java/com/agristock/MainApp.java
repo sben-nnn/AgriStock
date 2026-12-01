@@ -83,12 +83,44 @@ public class MainApp extends Application {
             try { sys.login(user.getText(), pass.getText()); showMain(); }
             catch (Exception ex) { msg.setText(ex.getMessage()); pass.clear(); }
         });
+        Button signUp = new Button("Create an account"); signUp.getStyleClass().add("ghost"); signUp.setMaxWidth(Double.MAX_VALUE);
+        signUp.setOnAction(e -> showSignUp());
         Label hint = UI.hint("Default accounts (first run): admin/admin123 \u2022 manager/manager123 \u2022 inventory/inventory123 \u2022 sales/sales123");
-        VBox card = new VBox(12, title, sub, new Separator(), user, pass, login, msg, hint);
+        VBox card = new VBox(12, title, sub, new Separator(), user, pass, login, signUp, msg, hint);
         card.getStyleClass().add("login-card"); card.setMaxWidth(380);
         StackPane root = new StackPane(card); root.getStyleClass().add("login-bg");
         setScene(root, 1200, 780);
         user.requestFocus();
+    }
+
+    private void showSignUp() {
+        Label title = new Label("Create account"); title.getStyleClass().add("login-title");
+        Label sub = new Label("New accounts start with limited access"); sub.getStyleClass().add("page-sub");
+        TextField fullName = new TextField(); fullName.setPromptText("Full name");
+        TextField user = new TextField(); user.setPromptText("Username");
+        PasswordField pass = new PasswordField(); pass.setPromptText("Password");
+        PasswordField confirm = new PasswordField(); confirm.setPromptText("Confirm password");
+        ComboBox<Role> role = new ComboBox<>(FXCollections.observableArrayList(Role.INVENTORY, Role.SALES));
+        role.setValue(Role.INVENTORY); role.setMaxWidth(Double.MAX_VALUE);
+        Label msg = new Label(); msg.getStyleClass().add("status-bad"); msg.setWrapText(true);
+        Button create = new Button("Sign up"); create.getStyleClass().add("primary"); create.setMaxWidth(Double.MAX_VALUE); create.setDefaultButton(true);
+        create.setOnAction(e -> {
+            try {
+                if (!pass.getText().equals(confirm.getText())) throw new AgriException("Passwords do not match.");
+                sys.registerUser(user.getText(), fullName.getText(), pass.getText(), role.getValue());
+                if (!loadFailed) Persistence.save(sys);
+                UI.info("Account created", "Account '" + user.getText().trim() + "' is ready. You can now sign in.");
+                showLogin();
+            } catch (Exception ex) { msg.setText(ex.getMessage()); pass.clear(); confirm.clear(); }
+        });
+        Button back = new Button("Back to sign in"); back.getStyleClass().add("ghost"); back.setMaxWidth(Double.MAX_VALUE);
+        back.setOnAction(e -> showLogin());
+        Label hint = UI.hint("Farm Owner and Farm Manager roles can only be assigned by the farm owner in Users & Roles.");
+        VBox card = new VBox(12, title, sub, new Separator(), fullName, user, pass, confirm, role, create, back, msg, hint);
+        card.getStyleClass().add("login-card"); card.setMaxWidth(380);
+        StackPane root = new StackPane(card); root.getStyleClass().add("login-bg");
+        setScene(root, 1200, 780);
+        fullName.requestFocus();
     }
 
     // ------------------------------------------------------------------ main window
