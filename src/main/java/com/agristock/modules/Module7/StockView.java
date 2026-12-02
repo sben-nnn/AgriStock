@@ -65,7 +65,7 @@ public class StockView extends View {
         category = addF.combo("Category", Arrays.asList(AgriStockSystem.CATEGORIES));
         harvestedQty = addF.text("Qty (kg)", "e.g. 300");
         expiryDate = addF.date("Expiry", LocalDate.now().plusDays(7));
-        unitValue = addF.text("Unit Value", "e.g. 120.00");
+        unitValue = addF.text("Unit Value (PRICE PER KG)", "e.g. 120.00 (₱ per kg)");
         addF.wide(UI.btn("Add Stock Item", "primary", this::addItem));
         VBox addCard = UI.card(UI.cardTitle("Add Stock Item"), addF.grid);
         addCard.setPrefWidth(380);
@@ -75,7 +75,7 @@ public class StockView extends View {
         editF.add("Item", editSelect);
         editCategory = editF.combo("Category", Arrays.asList(AgriStockSystem.CATEGORIES));
         editExpiry = editF.date("Expiry", null);
-        editValue = editF.text("Unit Value", "e.g. 120.00");
+        editValue = editF.text("Unit Value (PRICE PER KG)", "e.g. 120.00 (₱ per kg)");
         editF.wide(UI.buttons(
                 UI.btn("Save Changes", "secondary", this::editItem),
                 UI.btn("Delete Item", "danger", this::deleteItem)));
@@ -92,10 +92,12 @@ public class StockView extends View {
         // ---------- Left panel: reserve / release ----------
         UI.Form adjF = new UI.Form();
         adjF.add("Item", itemSelect);
-        reserveQty = adjF.text("Reserve (kg)", "e.g. 50");
-        releaseQty = adjF.text("Release (kg)", "e.g. 50");
+        reserveQty = adjF.text("Reserve Qty (kg)", "e.g. 50");
         adjF.wide(UI.btn("Reserve", "secondary", this::reserve));
+        adjF.wide(UI.hint("Reserve: sets aside part of the item's available stock for an order, so it cannot be sold to someone else."));
+        releaseQty = adjF.text("Release Qty (kg)", "e.g. 50");
         adjF.wide(UI.btn("Release", "secondary", this::release));
+        adjF.wide(UI.hint("Release: returns previously reserved stock to available. It cannot exceed the amount currently reserved."));
         VBox adjCard = UI.card(UI.cardTitle("Reserve / Release Stock"), adjF.grid);
         adjCard.setPrefWidth(380);
 
@@ -109,7 +111,7 @@ public class StockView extends View {
         UI.col(stockTable, "Harvested (kg)", s -> String.format("%,.2f", s.harvested));
         UI.col(stockTable, "Remaining (kg)", s -> String.format("%,.2f", s.remaining));
         UI.col(stockTable, "Available (kg)", s -> String.format("%,.2f", s.available()));
-        UI.col(stockTable, "Unit Value", s -> String.format("%,.2f", s.unitValue));
+        UI.col(stockTable, "Unit Value (per kg)", s -> String.format("%,.2f", s.unitValue));
         UI.col(stockTable, "Expiry", s -> s.expiryDate == null ? "-" : s.expiryDate.toString());
         UI.col(stockTable, "Flags", s -> svc.flagsOf(s));
         UI.col(stockTable, "Location", s -> s.location);
