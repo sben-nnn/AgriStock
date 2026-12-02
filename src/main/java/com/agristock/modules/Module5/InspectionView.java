@@ -42,7 +42,11 @@ public class InspectionView extends View {
         status.setValue(BatchStatus.ACCEPTED);
         grade = f.combo("Grade", GRADES);
         notes = f.text("Notes (required if not accepted)", "e.g. Minor blemishes, sold as grade B");
-        unitValue = f.text("Unit Value (per kg)", "e.g. 45.00");
+        unitValue = f.text("Unit Value (PRICE PER KG)", "e.g. 45.00 (₱ per kg)");
+        Label noteHint = UI.hint("");
+        f.wide(noteHint);
+        status.valueProperty().addListener((o, a, v) -> updateNoteHint(noteHint, v));
+        updateNoteHint(noteHint, status.getValue());
         f.wide(UI.btn("Inspect Front Batch", "primary", this::inspectFront));
         VBox inspectCard = UI.card(UI.cardTitle("Inspect Next Batch"), f.grid);
         inspectCard.setPrefWidth(380);
@@ -88,6 +92,16 @@ public class InspectionView extends View {
         getChildren().addAll(UI.split(left, right, 400));
     }
 
+    // Changes the reminder text depending on the selected inspection result.
+    private void updateNoteHint(Label hint, BatchStatus s) {
+        boolean needNote = s == BatchStatus.DOWNGRADED || s == BatchStatus.REJECTED;
+        hint.setText(needNote
+                ? "Note: please write why this batch is " + s.toString().toLowerCase() + " in the Notes field."
+                : "Notes are optional when a batch is accepted.");
+        notes.setPromptText(needNote ? "Required - explain why it is " + s.toString().toLowerCase()
+                : "e.g. Minor blemishes, sold as grade B");
+    }
+
     @Override public String title() { return "5  Inspection"; }
     @Override public Feature feature() { return Feature.INSPECTION; }
 
@@ -100,6 +114,8 @@ public class InspectionView extends View {
         if (sel == null) throw new AgriException("Select an inspection result.");
         String g = grade.getValue();
         String n = notes.getText();
+        if (sel != BatchStatus.ACCEPTED && (n == null || n.trim().isEmpty()))
+            throw new AgriException("Please write a note explaining why this batch is " + sel.toString().toLowerCase() + ".");
         double uv = 0;
         String uvText = unitValue.getText().trim();
         if (!uvText.isEmpty()) uv = UI.num(unitValue, "Unit Value");
