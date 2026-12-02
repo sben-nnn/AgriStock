@@ -95,6 +95,8 @@ public class AgriStockSystem {
         logTransaction("USER_ADD", user, "Created user with role " + role.label);
     }
 
+    // Self-service sign-up from the login screen (no session yet). Limited to non-admin roles.
+    // Data structure: users is an AVL Tree keyed by username (insert = O(log n), also rejects duplicates).
     public void registerUser(String username, String fullName, String password, Role role) {
         String user = username == null ? "" : username.trim();
         String name = fullName == null ? "" : fullName.trim();
@@ -102,8 +104,10 @@ public class AgriStockSystem {
             throw new AgriException("Username, full name, password and role are required.");
         if (role == Role.OWNER || role == Role.MANAGER)
             throw new AgriException("Farm Owner and Farm Manager accounts can only be created by the farm owner.");
+        // AVL Tree insert: returns false if the username key already exists
         if (!users.insert(user, new User(user, hash(password), name, role)))
             throw new AgriException("Username '" + user + "' already exists.");
+        // Singly Linked List: the audit log adds the newest entry at the front (addFirst)
         logTransaction("USER_SIGNUP", user, "Self-registered with role " + role.label);
     }
 

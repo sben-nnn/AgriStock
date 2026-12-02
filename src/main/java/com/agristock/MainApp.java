@@ -93,9 +93,12 @@ public class MainApp extends Application {
         user.requestFocus();
     }
 
+    // ------------------------------------------------------------------ sign up
+    // Data structures: the new account goes into the AVL Tree of users (via sys.registerUser),
+    // then Persistence.save writes the tree to the CSV file using an in-order traversal.
     private void showSignUp() {
         Label title = new Label("Create account"); title.getStyleClass().add("login-title");
-        Label sub = new Label("New accounts start with limited access"); sub.getStyleClass().add("page-sub");
+        Label sub = new Label("Set-up a new acccount"); sub.getStyleClass().add("page-sub");
         TextField fullName = new TextField(); fullName.setPromptText("Full name");
         TextField user = new TextField(); user.setPromptText("Username");
         PasswordField pass = new PasswordField(); pass.setPromptText("Password");
