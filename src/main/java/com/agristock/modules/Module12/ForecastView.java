@@ -20,7 +20,8 @@ public class ForecastView extends View {
     private final ForecastService svc;
     private final TableView<YieldRecord> table = UI.table();
     private final ComboBox<String> crop = new ComboBox<>();
-    private final TextField season, yield, demand, window, ratio, seedCost;
+    private final TextField year, yield, demand, window, ratio, seedCost;
+    private final ComboBox<String> season = new ComboBox<>();
     private final TextArea out = new TextArea();
     private final LineChart<String, Number> chart = new LineChart<>(new CategoryAxis(), new NumberAxis());
 
@@ -31,7 +32,9 @@ public class ForecastView extends View {
         crop.setEditable(true);
         UI.Form h = new UI.Form();
         h.add("Crop", crop);
-        season = h.text("Season", "e.g. 2026 Wet");
+        year = h.text("Year", "e.g. " + sys.today().getYear());
+        season.getItems().addAll("Dry", "Wet"); season.setValue("Dry");
+        h.add("Season", season);
         yield = h.text("Yield (kg)", "e.g. 1500");
         demand = h.text("Demand (kg)", "e.g. 2000 (optional)");
         h.wide(UI.btn("Add history record", "secondary", this::addHistory));
@@ -58,8 +61,8 @@ public class ForecastView extends View {
 
     private void addHistory() {
         double d = demand.getText().trim().isEmpty() ? 0 : UI.num(demand, "Demand");
-        svc.addYieldRecord(cropName(), season.getText(), UI.num(yield, "Yield"), d);
-        season.clear(); yield.clear(); demand.clear(); refreshAll(); showChart();
+        svc.addYieldRecord(cropName(), year.getText(), season.getValue(), UI.num(yield, "Yield"), d);
+        year.clear(); yield.clear(); demand.clear(); refreshAll(); showChart();
     }
 
     private void forecast() {
