@@ -25,7 +25,7 @@ public class DispatchView extends View {
     private final ComboBox<String> urgencySelect = new ComboBox<>();
     private final ComboBox<String> dispatchSelect = new ComboBox<>();
     private DatePicker deadlinePicker;
-    private TextField vehicle, destination, receivedQty;
+    private TextField vehicle, plate, destination, receivedQty;
 
     public DispatchView(Ctx ctx) { super(ctx); svc = new DispatchService(sys); build(); }
 
@@ -37,7 +37,8 @@ public class DispatchView extends View {
         UI.Form schedF = new UI.Form();
         schedF.add("Sale Order", saleSelect);
         deadlinePicker = schedF.date("Deadline", LocalDate.now().plusDays(2));
-        vehicle = schedF.text("Vehicle", "e.g. Truck TRK-101");
+        vehicle = schedF.text("Vehicle Type", "e.g. Truck, Van");
+        plate = schedF.text("Plate Number", "e.g. ABC 1234");
         destination = schedF.text("Destination", "e.g. Metro Market, Quezon City");
         urgencySelect.getItems().addAll("1 - High", "2 - Normal", "3 - Low");
         urgencySelect.setValue("2 - Normal");
@@ -65,7 +66,7 @@ public class DispatchView extends View {
         UI.col(upcomingTable, "Item", d -> d.itemId);
         UI.col(upcomingTable, "Qty (kg)", d -> String.format("%,.2f", d.qty));
         UI.col(upcomingTable, "Deadline", d -> d.deadline.toString());
-        UI.col(upcomingTable, "Vehicle", d -> d.vehicle);
+        UI.col(upcomingTable, "Vehicle / Plate No.", d -> d.vehicle);
         UI.col(upcomingTable, "Destination", d -> d.destination);
         UI.col(upcomingTable, "Urgency", d -> String.valueOf(d.urgency));
         UI.col(upcomingTable, "Status", d -> d.status);
@@ -104,13 +105,13 @@ public class DispatchView extends View {
         if (sale == null) throw new AgriException("Sale order not found.");
         LocalDate deadline = deadlinePicker.getValue();
         if (deadline == null) throw new AgriException("Deadline is required.");
-        String v = vehicle.getText();
+        String v = svc.vehicleLabel(vehicle.getText(), plate.getText());   // validates type + plate
         String dest = destination.getText();
-        if (v.isEmpty() || dest.isEmpty()) throw new AgriException("Vehicle and destination are required.");
+        if (dest.isEmpty()) throw new AgriException("Destination is required.");
         String u = urgencySelect.getValue();
         int urgency = u == null ? 2 : Integer.parseInt(u.substring(0, 1));
         svc.schedule(sale, deadline, v, dest, urgency);
-        vehicle.clear(); destination.clear();
+        vehicle.clear(); plate.clear(); destination.clear();
         refreshAll();
     }
 
