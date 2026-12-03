@@ -46,6 +46,11 @@ public class Persistence {
     private static LocalDate d(String s) { return s.isEmpty() ? null : LocalDate.parse(s); }
     private static double n(String s) { return s.isEmpty() ? 0 : Double.parseDouble(s); }
 
+    /** Date parse that tolerates old or malformed values instead of aborting the whole load. */
+    private static LocalDate dSafe(String s) {
+        try { return d(s); } catch (RuntimeException ex) { return null; }
+    }
+
     private static <T> List<T> oldestFirst(Iterable<T> list) {
         List<T> l = new ArrayList<>();
         for (T t : list) l.add(t);
@@ -118,66 +123,74 @@ public class Persistence {
                         s.spoilageCounter = (int) n(col(t, 3));
                         s.itemCounter = (int) n(col(t, 4));
                         break;
-                    case "SETTING": s.lowStockKg = n(t[1]); s.agingDays = (int) n(t[2]); s.nearExpiryDays = (int) n(t[3]); break;
-                    case "USER": { User x = new User(t[1], t[2], t[3], Role.valueOf(t[4])); x.active = Boolean.parseBoolean(t[5]); s.users.insert(x.username, x); break; }
-                    case "FARM": s.farms.addFirst(new Farm(t[1], t[2], t[3], n(t[4]))); break;
-                    case "CROP": s.crops.addFirst(new Crop(t[1], t[2], t[3])); break;
-                    case "FARMER": s.farmers.addFirst(new Farmer(t[1], t[2], t[3])); break;
-                    case "HLOG": { Farmer f = s.findFarmer(t[1]); if (f != null) f.harvests.addFirst(new HarvestLog(t[2], n(t[3]), d(t[4]))); break; }
+                    case "SETTING": s.lowStockKg = n(col(t,1)); s.agingDays = (int) n(col(t,2)); s.nearExpiryDays = (int) n(col(t,3)); break;
+                    case "USER": { User x = new User(col(t,1), col(t,2), col(t,3), Role.valueOf(col(t,4))); x.active = Boolean.parseBoolean(col(t,5)); s.users.insert(x.username, x); break; }
+                    case "FARM": {
+                        // Older files omitted the size column; default it to 1 hectare.
+                        String size = col(t,4);
+                        s.farms.addFirst(new Farm(col(t,1), col(t,2), col(t,3), size.isEmpty() ? 1.0 : n(size))); break;
+                    }
+                    case "CROP": s.crops.addFirst(new Crop(col(t,1), col(t,2), col(t,3))); break;
+                    case "FARMER": s.farmers.addFirst(new Farmer(col(t,1), col(t,2), col(t,3))); break;
+                    case "HLOG": { Farmer f = s.findFarmer(col(t,1)); if (f != null) f.harvests.addFirst(new HarvestLog(col(t,2), n(col(t,3)), dSafe(col(t,4)))); break; }
                     case "BATCH": {
                         Batch b = new Batch();
-                        b.batchId = t[1]; b.farmId = t[2]; b.plot = t[3]; b.crop = t[4]; b.variety = t[5]; b.worker = t[6]; b.farmerId = t[7];
-                        b.unit = t[8]; b.originalQty = n(t[9]); b.quantityKg = n(t[10]); b.harvestDate = d(t[11]); b.expiryDate = d(t[12]);
-                        b.status = BatchStatus.valueOf(t[13]); b.grade = t[14];
+                        b.batchId = col(t,1); b.farmId = col(t,2); b.plot = col(t,3); b.crop = col(t,4); b.variety = col(t,5); b.worker = col(t,6); b.farmerId = col(t,7);
+                        b.unit = col(t,8); b.originalQty = n(col(t,9)); b.quantityKg = n(col(t,10)); b.harvestDate = dSafe(col(t,11)); b.expiryDate = dSafe(col(t,12));
+                        b.status = BatchStatus.valueOf(col(t,13)); b.grade = col(t,14);
                         s.batches.insert(b.batchId, b); break;
                     }
                     case "SREC": {
                         StockRecord x = new StockRecord();
-                        x.batchId = t[1]; x.harvestedQty = n(t[2]); x.rejectedQty = n(t[3]); x.saleableQty = n(t[4]); x.grade = t[5];
-                        x.ripeness = t[6]; x.rejectReason = t[7]; x.recorded = d(t[8]);
+                        x.batchId = col(t,1); x.harvestedQty = n(col(t,2)); x.rejectedQty = n(col(t,3)); x.saleableQty = n(col(t,4)); x.grade = col(t,5);
+                        x.ripeness = col(t,6); x.rejectReason = col(t,7);
+                        // Older files had a moisture % column between rejectReason and recorded.
+                        x.recorded = dSafe(col(t,8));
+                        if (x.recorded == null) x.recorded = dSafe(col(t,9));
                         s.stockRecords.addFirst(x); break;
                     }
-                    case "INSPQ": { Batch b = s.batches.search(t[1]); if (b != null) s.inspectionQueue.enqueue(b); break; }
+                    case "INSPQ": { Batch b = s.batches.search(col(t,1)); if (b != null) s.inspectionQueue.enqueue(b); break; }
                     case "STORE": {
                         StorageEntry x = new StorageEntry();
-                        x.batchId = t[1]; x.location = t[2]; x.qty = n(t[3]); x.storageDate = d(t[4]); x.conditions = t[5]; x.rotations = (int) n(t[6]);
+                        x.batchId = col(t,1); x.location = col(t,2); x.qty = n(col(t,3)); x.storageDate = dSafe(col(t,4)); x.conditions = col(t,5); x.rotations = (int) n(col(t,6));
                         s.rotationQueue.enqueue(x); break;
                     }
                     case "STOCK": {
                         StockItem x = new StockItem();
-                        x.itemId = t[1]; x.crop = t[2]; x.category = t[3]; x.harvestDate = d(t[4]); x.expiryDate = d(t[5]); x.grade = t[6]; x.location = t[7];
-                        x.harvested = n(t[8]); x.stored = n(t[9]); x.reserved = n(t[10]); x.sold = n(t[11]); x.dispatched = n(t[12]);
-                        x.damaged = n(t[13]); x.remaining = n(t[14]); x.unitValue = n(t[15]);
+                        x.itemId = col(t,1); x.crop = col(t,2); x.category = col(t,3); x.harvestDate = dSafe(col(t,4)); x.expiryDate = dSafe(col(t,5)); x.grade = col(t,6); x.location = col(t,7);
+                        x.harvested = n(col(t,8)); x.stored = n(col(t,9)); x.reserved = n(col(t,10)); x.sold = n(col(t,11)); x.dispatched = n(col(t,12));
+                        x.damaged = n(col(t,13)); x.remaining = n(col(t,14)); x.unitValue = n(col(t,15));
                         s.stock.insert(x.itemId, x); break;
                     }
                     case "SALE": {
                         Sale x = new Sale();
-                        x.ref = t[1]; x.buyer = t[2]; x.itemId = t[3]; x.crop = t[4]; x.qty = n(t[5]); x.unitPrice = n(t[6]); x.date = d(t[7]);
-                        x.status = t[8]; x.deliveryScheduled = Boolean.parseBoolean(t[9]);
+                        x.ref = col(t,1); x.buyer = col(t,2); x.itemId = col(t,3); x.crop = col(t,4); x.qty = n(col(t,5)); x.unitPrice = n(col(t,6)); x.date = dSafe(col(t,7));
+                        x.status = col(t,8); x.deliveryScheduled = Boolean.parseBoolean(col(t,9));
                         s.sales.addFirst(x);
                         if (x.status.equals("PENDING")) s.pendingSales.enqueue(x);
                         break;
                     }
                     case "DELIV": {
                         Delivery x = new Delivery();
-                        x.id = t[1]; x.saleRef = t[2]; x.company = t[3]; x.itemId = t[4]; x.qty = n(t[5]); x.dispatchedQty = n(t[6]); x.receivedQty = n(t[7]);
-                        x.deadline = d(t[8]); x.dispatchDate = d(t[9]); x.receivedDate = d(t[10]); x.urgency = (int) n(t[11]);
-                        x.vehicle = t[12]; x.destination = t[13]; x.status = t[14];
+                        x.id = col(t,1); x.saleRef = col(t,2); x.company = col(t,3); x.itemId = col(t,4); x.qty = n(col(t,5)); x.dispatchedQty = n(col(t,6)); x.receivedQty = n(col(t,7));
+                        x.deadline = dSafe(col(t,8)); x.dispatchDate = dSafe(col(t,9)); x.receivedDate = dSafe(col(t,10)); x.urgency = (int) n(col(t,11));
+                        x.vehicle = col(t,12); x.destination = col(t,13); x.status = col(t,14);
                         s.deliveries.addFirst(x);
                         if (x.status.equals("SCHEDULED")) s.deliveryQueue.enqueue(x);
                         break;
                     }
                     case "SPOIL": {
                         Spoilage x = new Spoilage();
-                        x.id = t[1]; x.itemId = t[2]; x.qty = n(t[3]); x.reason = t[4]; x.reporter = t[5]; x.approver = t[6];
-                        x.lossValue = n(t[7]); x.date = d(t[8]); x.status = t[9]; x.kind = t[10];
+                        x.id = col(t,1); x.itemId = col(t,2); x.qty = n(col(t,3)); x.reason = col(t,4); x.reporter = col(t,5); x.approver = col(t,6);
+                        x.lossValue = n(col(t,7)); x.date = dSafe(col(t,8)); x.status = col(t,9); x.kind = col(t,10);
                         s.spoilage.addFirst(x); break;
                     }
-                    case "YIELD": s.yields.add(new YieldRecord(t[1], t[2], n(t[3]), n(t[4]))); break;
+                    case "YIELD": s.yields.add(new YieldRecord(col(t,1), col(t,2), n(col(t,3)), n(col(t,4)))); break;
                     case "AUDIT": {
                         AuditEntry a = new AuditEntry();
-                        a.type = t[1]; a.ref = t[2]; a.user = t[3]; a.note = t[4]; a.recorded = n(t[5]); a.physical = n(t[6]);
-                        a.discrepancy = n(t[7]); a.time = LocalDateTime.parse(t[8]);
+                        a.type = col(t,1); a.ref = col(t,2); a.user = col(t,3); a.note = col(t,4); a.recorded = n(col(t,5)); a.physical = n(col(t,6));
+                        a.discrepancy = n(col(t,7));
+                        try { a.time = LocalDateTime.parse(col(t,8)); } catch (RuntimeException ex) { a.time = LocalDateTime.now(); }
                         s.audit.addFirst(a); break;
                     }
                     default: break;
